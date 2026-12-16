@@ -1825,6 +1825,7 @@ export function App() {
       onFollowLink: (link) => followLinkRef.current(link),
       defaultFields: () => defaultFieldsFor(front()?.store),
       onCreated: recordRecent,
+      onRestyled: recordRecent,
       onRegion: (_pageIndex, rect) => regionRef.current(rect),
       onMatchLine: (pageIndex, p0, p1) => matchLineRef.current(pane, pageIndex, p0, p1),
       onStitchRegion: (pageIndex, points) => stitchRegionRef.current(pane, pageIndex, points),

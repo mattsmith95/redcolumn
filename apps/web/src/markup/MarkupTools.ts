@@ -597,6 +597,8 @@ export interface MarkupToolsOptions {
   defaultFields?: () => Record<string, string> | undefined;
   /** A markup was drawn (for Recent Tools). */
   onCreated?: (m: Markup) => void;
+  /** An existing markup's style was changed and has settled (for Recent Tools). */
+  onRestyled?: (m: Markup) => void;
   /** The user drew a page-label region (the `labelRegion` tool). */
   onRegion?: (pageIndex: number, rect: PageRect) => void;
   /** The user clicked both ends of a match line (the `matchLine` tool). */
@@ -2168,12 +2170,30 @@ export class MarkupTools implements ViewerOverlay {
     this.stylePreview = null;
     const store = this.store;
     if (!store) return;
+    let changed: string | undefined;
     store.batch(() => {
       for (const id of ids) {
         const m = store.get(id);
-        if (m && !this.frozen(m)) store.update(id, { style: mergeStyle(m.style, patch), ...tableOwnStyleCleared(m, patch) });
+        if (m && !this.frozen(m)) {
+          store.update(id, { style: mergeStyle(m.style, patch), ...tableOwnStyleCleared(m, patch) });
+          changed ??= id;
+        }
       }
     });
+    if (changed) this.noteRestyled(changed);
+  }
+
+  private restyledTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * A restyled markup's look goes to Recent Tools once the changes stop (a colour or width being
+   * dragged makes many), so the list gets the look it ended on, not every step.
+   */
+  private noteRestyled(id: string) {
+    clearTimeout(this.restyledTimer);
+    this.restyledTimer = setTimeout(() => {
+      const m = this.store?.get(id);
+      if (m) this.options.onRestyled?.(m);
+    }, 600);
   }
 
   /**
