@@ -741,6 +741,10 @@ msgstr "Zellentext bearbeiten"
 msgid "Edit Comment…"
 msgstr "Kommentar bearbeiten…"
 
+#: apps/web/src/App.tsx
+msgid "Edit Measurement"
+msgstr ""
+
 #: apps/web/src/App.tsx apps/web/src/commands/appCommands.ts
 msgid "Edit Text"
 msgstr "Text bearbeiten"
@@ -756,6 +760,10 @@ msgstr "Text bearbeiten fehlgeschlagen: {value}"
 #: apps/web/src/App.tsx
 msgid "Ended “{name}” and removed its files.{value}{value2}"
 msgstr "„{name}“ beendet und seine Dateien entfernt.{value}{value2}"
+
+#: apps/web/src/App.tsx
+msgid "Enter a number greater than zero."
+msgstr ""
 
 #: apps/web/src/App.tsx
 msgid "Erase"
@@ -2259,6 +2267,10 @@ msgid "The form data was saved as an XFDF file; attach it to the email that open
 msgstr "Die Formulardaten wurden als XFDF-Datei gespeichert; hängen Sie sie an die geöffnete E-Mail an."
 
 #: apps/web/src/App.tsx
+msgid "The length this measurement should read. Include a unit to use another, e.g. 2500mm or 2.5m. It is resized from its first point."
+msgstr ""
+
+#: apps/web/src/App.tsx
 msgid "The markup as captured"
 msgstr "Die Markierung wie erfasst"
 
@@ -2297,6 +2309,10 @@ msgstr "Die eigene Schriftart des Textes enthält nicht alle neuen Zeichen, dahe
 #: apps/web/src/App.tsx
 msgid "The thumbnails could not be made: {value}"
 msgstr "Die Miniaturansichten konnten nicht erstellt werden: {value}"
+
+#: apps/web/src/App.tsx
+msgid "The value this measurement should read. It is resized from its first point."
+msgstr ""
 
 #: apps/web/src/App.tsx
 msgid "The {via} responder does not know this certificate."

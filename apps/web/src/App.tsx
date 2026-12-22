@@ -9,8 +9,8 @@ import { flushSync } from 'react-dom';
 import { NEEDS_PASSWORD, PdfEngine, type OutlineItem, type PageOp, type PageRegion, type PdfDocument } from '@nb/pdf-core';
 import { IMPORT_VERSION, arrangeUnits, existingMarkupFor, bytesToBase64, markupBounds, type VectorPicture, autoSizedPoints, pointInPolygon, canBeCountSymbol, canConnect, canOffset, bluebeamColumnId, markupDigest, canAutoSize, cropOf, canRoundCorners, defaultCornerRadius, markupColours, recolouredStyle, shapeBounds, symbolFromMarkups, textMeasurer } from '@nb/markup';
 import { deleteTableColumn, deleteTableRow, insertTableColumn, insertTableRow, MAX_TABLE_LINES, tableCellAt, tableOf, type PageClip, type Point, type TableEdit, viewportRectFromCorners } from '@nb/markup';
-import { actionTarget, turnedTo, boundsOf, isAiDraft, measureKindOf, cloudRadius, DEFAULT_STYLES, drawMarkup, ROTATABLE, canCloud, canExplode, canJoin, canReverse, flattenBookmarks, insertBookmark, nameBookmarksByPage, formStamp, refillStamp, resolveStamp, stampAspect, stampColor, withFieldValues, type Bookmark, type LinkAction, type StampDef, isImageType, isMeasureKind, isTextType, MARKUP_LABELS, MarkupStore, DEFAULT_STATUSES, measureProps, moved, pageAfter, planPageOps, scaleOfMarkup, translated, viewportAt, type ColumnSet, type Markup, type StoredLink, type StoredMatchLine, type StoredStitchGroup } from '@nb/markup';
-import { DEFAULT_SCALE, formatLatLon, formatMeasure, geoAt, measureValue, METERS_PER_UNIT, parseScaleText, quantityOf, regionCrs, SnapIndex, type MeasureKind, type Scale } from '@nb/measure';
+import { actionTarget, turnedTo, boundsOf, isAiDraft, measureKindOf, cloudRadius, DEFAULT_STYLES, drawMarkup, ROTATABLE, canCloud, canExplode, canJoin, canReverse, flattenBookmarks, insertBookmark, nameBookmarksByPage, formStamp, refillStamp, resolveStamp, stampAspect, stampColor, withFieldValues, type Bookmark, type LinkAction, type StampDef, isImageType, isMeasureKind, isTextType, MARKUP_LABELS, MarkupStore, DEFAULT_STATUSES, measureProps, moved, pageAfter, planPageOps, scaledAbout, scaleOfMarkup, translated, viewportAt, type ColumnSet, type Markup, type StoredLink, type StoredMatchLine, type StoredStitchGroup } from '@nb/markup';
+import { DEFAULT_SCALE, formatLatLon, formatMeasure, geoAt, measureValue, METERS_PER_UNIT, parseScaleText, quantityOf, regionCrs, SnapIndex, toDisplayQuantity, type MeasureKind, type Scale } from '@nb/measure';
 import { EngineSupervisor } from './viewer/engineSupervisor';
 import { TileViewer, type PagePoint, type ViewerStats, type ViewState } from './viewer/TileViewer';
 import { TileDiagnostics } from './components/TileDiagnostics';
@@ -21,6 +21,7 @@ import { editorContext } from './markup/editorContext';
 import { cutoutBlocker, cutoutTargetOf } from './markup/cutoutTarget';
 import { parseRotationInput } from './markup/rotationInput';
 import { isMarkupTool, MarkupTools, toolLabel, type FormWidgetHit, type TableDraft, type Tool } from './markup/MarkupTools';
+import { measureResizeFactor } from './markup/measureEdit';
 import { applyStitching, stitchSourceSheets } from './documents/bulkStitch';
 import { useAssemblies, useEstimating, useResolvedAssemblies, useBookmarks, useColumnSet, useLinks, usePlaces, useViewports, useManualStitch, useMarkups, useScales, useSheets, useStitch, useToolsState, useGeoRegions } from './markup/hooks';
 import { adoptDetected, dragToShift, mergeStitch, moverLine, newMatchLine, lineProblem, nudgeToShift, pairOf, shiftLine, withViewportRegions } from './documents/stitching';
@@ -1651,6 +1652,7 @@ export function App() {
   const editTextRef = useRef<(pageIndex: number, at: [number, number]) => void>(() => {});
   const formFieldRef = useRef<(pane: Pane, w: FormWidgetHit) => void>(() => {});
   const editLabelRef = useRef<(pane: Pane, id: string) => void>(() => {});
+  const editMeasureRef = useRef<(pane: Pane, id: string) => void>(() => {});
   /** The last Snapshot taken: its picture's pixel size and the image markup it pastes as. */
   const lastSnapshot = useRef<{ width: number; height: number; markup: Markup } | null>(null);
   const snapshotRef = useRef<(pane: Pane, pageIndex: number, rect: { x: number; y: number; w: number; h: number }, withMarkups?: boolean, polygon?: Point[]) => Promise<void>>(async () => {});
@@ -1895,6 +1897,7 @@ export function App() {
       requestAttachment: pickAttachment,
       onOpenAttachment: openAttachment,
       onEditLabel: (id) => editLabelRef.current(pane, id),
+      onEditMeasure: (id) => editMeasureRef.current(pane, id),
       onSnapshot: (pageIndex, rect) => snapshotRef.current(pane, pageIndex, rect),
       onPrintWindow: (pageIndex, rect) => setPrintWindow({ pane, pageIndex, rect }),
       onSnapshotPolygon: (pageIndex, points) => snapshotRef.current(pane, pageIndex, polygonBox(points), true, points),
@@ -6571,6 +6574,39 @@ export function App() {
         store.update(id, { text });
       }
     });
+  };
+  // Double-clicking a measurement: type the value it should read and it is resized to match, from its first point.
+  editMeasureRef.current = (pane, id) => {
+    const store = paneParts(pane).o?.store;
+    const m = store?.get(id);
+    const kind = m?.type;
+    if (!store || !m || !kind || m.locked || !store.mayEdit(m) || !isMeasureKind(kind)) return;
+    void (async () => {
+      const props = measureProps(m);
+      const scale = store.scaleOf(m);
+      const quantity = quantityOf(kind, props);
+      const measured = measureValue(kind, m.points, scale.metersPerPoint, props, scale.yMetersPerPoint);
+      const now = toDisplayQuantity(kind, measured, scale, props).value;
+      if (!(now > 0)) return;
+      const help = quantity === 'length' ? msg('The length this measurement should read. Include a unit to use another, e.g. 2500mm or 2.5m. It is resized from its first point.') : msg('The value this measurement should read. It is resized from its first point.');
+      const initial = formatMeasure(kind, measured, scale, props);
+      let shown = initial;
+      let label = help;
+      // Ask again, with the reason, until the value is understood or the dialog is cancelled.
+      for (;;) {
+        const text = await askText(msg('Edit Measurement'), shown, { label, confirm: msg('Apply') });
+        if (text === null || text === initial) return;
+        const factor = measureResizeFactor(quantity, now, text, scale.unit);
+        if (factor === null) {
+          shown = text;
+          label = msg('Enter a number greater than zero.') + '\n' + help;
+          continue;
+        }
+        store.checkpoint();
+        store.update(id, scaledAbout(m, m.points[0]!, factor));
+        return;
+      }
+    })();
   };
   /**
    * Part of a page as a picture, with its markups unless `withMarkups` is false. `pixels(w, h)`

@@ -14,6 +14,10 @@ The length is written on the line, and listed in the [Markups list](#markups-lis
 
 > **Tip:** Hold [[Shift]] to keep the line horizontal, vertical or at 45°. Hold [[Alt]] to stop it snapping.
 
+## Set it to an exact value
+
+Double-click a measurement with the Select tool, type the value it should read, and press [[Enter]]. It is resized from its **first** point to match. A length can be typed in any unit (`2500mm`, `8' 6"`); a number alone is in the page's unit. The same works for Polylength, Perimeter, Diameter, Radius and Arc Length, and for an Area or Volume, which grows or shrinks in plan (a volume keeps its depth). [[Ctrl+Z]] puts it back.
+
 ## Change how it looks
 
 On the toolbar, **Arrows** sets the ends of the line (arrows, ticks or none) and **Size** how big they are. A **Dimension** markup has the same two settings. Arrows and text keep one size on the page, whatever your zoom when you draw. In the [Properties panel](#properties) you can set an **Offset** to draw it like a dimension line, away from what it measures.

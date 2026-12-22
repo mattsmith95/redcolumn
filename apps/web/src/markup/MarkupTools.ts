@@ -640,6 +640,8 @@ export interface MarkupToolsOptions {
   onOpenAttachment?: (m: Markup) => void;
   /** A dimension's text or a Replace Text markup's new wording needs entering or editing. */
   onEditLabel?: (id: string) => void;
+  /** A measurement (length, area ...) was double-clicked: ask for the value it should read, and resize it to match. */
+  onEditMeasure?: (id: string) => void;
   /** The user drew the area to cut from the PDF (copied as a picture, then erased). */
   onCutContent?: (pageIndex: number, rect: PageRect, points?: Point[]) => void;
   /** The user drew the area to copy as a picture (the `snapshot` tool). */
@@ -4803,7 +4805,7 @@ export class MarkupTools implements ViewerOverlay {
     this.snapHit = null;
   }
 
-  /** Double-click finishes a measurement, or edits the text box (or stamp's fields) under the pointer. */
+  /** Double-click finishes a measurement, or edits the text box (or stamp's fields, or a measurement's value) under the pointer. */
   doubleClick(pt: PagePoint, pageIndex: number) {
     this.page = pageIndex;
     if (this.gesture?.kind === 'multi') {
@@ -4834,6 +4836,7 @@ export class MarkupTools implements ViewerOverlay {
     else if (hit?.type === 'note' || hit?.type === 'flag') this.options.onEditComment?.(hit.id);
     else if (hit?.type === 'attachment') this.options.onOpenAttachment?.(hit);
     else if ((hit?.type === 'dimension' || hit?.type === 'replaceText' || hit?.type === 'connector') && !this.frozen(hit)) this.options.onEditLabel?.(hit.id);
+    else if (hit && isMeasureKind(hit.type) && hit.type !== 'count' && hit.type !== 'angle' && hit.type !== 'manual' && !this.frozen(hit)) this.options.onEditMeasure?.(hit.id);
     else if (hit?.type === 'hyperlink' && !this.frozen(hit)) this.options.onEditHyperlink?.(hit.id);
     else if (hit?.type === 'stamp' && hit.stamp?.form && !this.frozen(hit)) this.options.onEditStamp?.(hit.id);
     else if (hit?.type === 'table' && !this.frozen(hit)) {
